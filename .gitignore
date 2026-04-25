@@ -1,0 +1,28 @@
+# --- BẢO MẬT (Quan trọng nhất) ---
+# Không bao giờ đẩy file chứa mật khẩu, API keys lên GitHub
+.env
+
+# --- DỮ LIỆU TẠM & LOCAL ---
+# Không đẩy dữ liệu DB và S3 giả lập lên (vì nó rất nặng và chỉ dùng cho máy bạn)
+data/
+postgres_data/
+
+# --- PYTHON ---
+# Các file rác sinh ra trong quá trình chạy Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+venv/
+env/
+
+# --- DOCKER ---
+# Các log hoặc file tạm của Docker
+.docker/
+
+# --- IDE & CÁC CÔNG CỤ KHÁC ---
+# File cấu hình riêng của VS Code hoặc các editor khác
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

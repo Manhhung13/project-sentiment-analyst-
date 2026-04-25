@@ -1,0 +1,83 @@
+services:
+  # 1. Giả lập AWS S3 (LocalStack)
+  localstack:
+    # Thay 'latest' bằng '3.0.0' - đây là bản cực kỳ ổn định và miễn phí
+    image: localstack/localstack:3.0.0
+    container_name: vn30_s3_mock
+    ports:
+      - "4566:4566"
+    environment:
+      - SERVICES=s3
+      - DEBUG=1
+      - DOCKER_HOST=unix:///var/run/docker.sock
+      # Bổ sung 2 dòng này để tắt hoàn toàn các tính năng Pro gây lỗi
+      - SKIP_SSL_CERT_DOWNLOAD=1
+      - DISABLE_EVENTS=1
+      - TZ=Asia/Ho_Chi_Minh
+    volumes:
+      - "./data/localstack:/var/lib/localstack"
+      - "/var/run/docker.sock:/var/run/docker.sock"
+    healthcheck:
+      # Sửa lại lệnh test đơn giản hơn để tránh lỗi curl
+      test: ["CMD", "awslocal", "s3", "ls"]
+      interval: 10s
+      timeout: 5s
+      retries: 10 # Tăng số lần thử để đợi S3 khởi động
+    networks:
+      - vn30_network
+
+  # 2. Cơ sở dữ liệu PostgreSQL
+  db:
+    image: postgres:15
+    container_name: vn30_db
+    environment:
+      - POSTGRES_USER=${DB_USER}
+      - POSTGRES_PASSWORD=${DB_PASSWORD}
+      - POSTGRES_DB=${DB_NAME}
+      - TZ=Asia/Ho_Chi_Minh
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - vn30_network
+
+  # 3. Giao diện quản lý Database (pgAdmin)
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: vn30_pgadmin
+    environment:
+      - PGADMIN_DEFAULT_EMAIL=${PGADMIN_EMAIL}
+      - PGADMIN_DEFAULT_PASSWORD=${PGADMIN_PASSWORD}
+      - TZ=Asia/Ho_Chi_Minh
+    ports:
+      - "5050:80"
+    depends_on:
+      - db
+    networks:
+      - vn30_network
+
+  # 4. Ứng dụng Crawler 
+  app:
+    build: .
+    container_name: vn30_crawler_app
+    volumes:
+      - .:/app
+    env_file:
+      - .env
+    environment:
+      - TZ=Asia/Ho_Chi_Minh
+    depends_on:
+      db:
+        condition: service_started
+      localstack:
+        condition: service_healthy
+    networks:
+      - vn30_network
+
+networks:
+  vn30_network:
+    driver: bridge
+
+volumes:
+  postgres_data:
