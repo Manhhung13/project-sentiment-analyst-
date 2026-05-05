@@ -1,10 +1,56 @@
-# VN30 News Crawler
+# VN30 CafeF News Crawler Pipeline
 
-Pipeline crawl tin tức cho các mã VN30 theo 3 bước:
+Dự án này là hệ thống crawl tin tức tài chính/chứng khoán từ CafeF cho nhóm mã VN30. Pipeline được thiết kế theo hướng ETL nhỏ: thu thập link bài viết, tải HTML thô, lưu HTML vào S3/LocalStack, sau đó trích xuất nội dung sạch và lưu vào PostgreSQL.
 
-1. `collect`: gọi hidden Ajax API theo từng mã cổ phiếu và lưu link bài báo vào `vn30_news_links`
-2. `download`: tải HTML và đẩy lên S3 mock/LocalStack
-3. `extract`: đọc HTML từ S3, bóc tách dữ liệu và lưu vào `vn30_news_features`
+---
+
+## 1. Mục tiêu dự án
+
+Hệ thống dùng để:
+
+- Crawl danh sách tin tức liên quan đến các mã cổ phiếu VN30 từ CafeF.
+- Lưu danh sách URL bài viết vào PostgreSQL để quản lý trạng thái crawl.
+- Download HTML gốc của từng bài viết và lưu vào S3 hoặc LocalStack.
+- Parse HTML thành dữ liệu có cấu trúc gồm `title`, `description`, `content`, `publish_date`, `ticker`.
+- Lưu dữ liệu đã xử lý vào PostgreSQL để phục vụ các bước phân tích sentiment, NLP hoặc xây dựng dataset sau này.
+
+---
+
+## 2. Kiến trúc tổng quan
+
+```text
+CafeF Ajax API
+    ↓
+Collect links theo từng ticker VN30
+    ↓
+PostgreSQL: vn30_news_links
+    ↓
+Download HTML bài viết
+    ↓
+S3 / LocalStack: lưu HTML raw
+    ↓
+Extract features từ HTML
+    ↓
+PostgreSQL: vn30_news_features
+```
+
+Pipeline chính gồm 4 bước:
+
+```text
+init → collect → download → extract
+```
+
+Ý nghĩa từng bước:
+
+| Bước       | Chức năng                                                               |
+| ---------- | ----------------------------------------------------------------------- |
+| `init`     | Khởi tạo database schema và S3 bucket                                   |
+| `collect`  | Gọi CafeF Ajax API để lấy link bài viết theo từng mã VN30               |
+| `download` | Tải HTML bài viết và lưu vào S3/LocalStack                              |
+| `extract`  | Parse HTML thành dữ liệu sạch và lưu vào PostgreSQL                     |
+| `all`      | Chạy toàn bộ pipeline theo thứ tự `init → collect → download → extract` |
+
+---
 
 ## Chạy nhanh
 
@@ -29,21 +75,6 @@ Hoặc dùng script một lệnh:
 
 Script này dùng `docker compose run --rm app ...` cho từng bước, nên không phụ thuộc vào việc container `app` có còn chạy nền hay không.
 
-## Cấu hình
-
-Sửa `.env` nếu cần:
-
-- `CAFEF_TICKER_URL_TEMPLATE`
-- `VN30_TICKERS`
-- `S3_ENDPOINT_URL`
-- `S3_BUCKET_NAME`
-- `REQUEST_DELAY_SECONDS`
-- `MAX_PAGES_PER_TICKER`
-
-## Ghi chú
-
-Parser hiện dùng CSS selector và meta tag phổ biến của CafeF, nên nếu layout site đổi, chỉ cần tinh chỉnh `src/parser/cafef_parser.py`.
-
 ## Dàn ý crawler phân trang
 
 1. Bắt đầu từ URL của từng mã, ví dụ `.../vic/event.chn`
@@ -67,5 +98,3 @@ Nghĩa là:
 - `PageIndex`: trang hiện tại, chỉ cần tăng dần để phân trang
 - `PageSize`: số dòng mỗi trang
 - `Type`: loại dữ liệu theo cơ chế của CafeF
-
-Nếu CafeF đổi response HTML fragment, bạn chỉ cần chỉnh selector ở `extract_article_links_from_ajax()` trong `src/parser/cafef_parser.py`.
